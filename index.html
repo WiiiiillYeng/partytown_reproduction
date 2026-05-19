@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>@qwik.dev/partytown script case PoC</title>
+  <style>
+    body {
+      font-family: Consolas, "Courier New", monospace;
+      margin: 24px;
+      line-height: 1.5;
+    }
+    button {
+      margin: 8px 8px 8px 0;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    pre {
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+      padding: 12px;
+      white-space: pre-wrap;
+    }
+    iframe {
+      width: 100%;
+      height: 160px;
+      border: 1px solid #bbb;
+      margin-top: 12px;
+    }
+  </style>
+  <script>
+    partytown = {
+      lib: "/~partytown/",
+      debug: true
+    };
+
+    function snapshotState() {
+      const body = document.body;
+      return {
+        requestedCase: body ? body.dataset.ptCase || "" : "",
+        workerStage: body ? body.dataset.workerStage || "" : "",
+        payloadExecuted: body ? body.dataset.payloadExecuted || "" : "",
+        srcdocLength: body ? body.dataset.srcdocLength || "" : "",
+        iframePresent: !!document.getElementById("pt-target-frame"),
+        payloadResult: document.getElementById("payloadResult").textContent,
+        srcdocPreview: document.getElementById("srcdocPreview").textContent
+      };
+    }
+
+    function renderState() {
+      document.getElementById("output").textContent = JSON.stringify(snapshotState(), null, 2);
+    }
+
+    window.runCase = function runCase(kind) {
+      const oldFrame = document.getElementById("pt-target-frame");
+      if (oldFrame) {
+        oldFrame.remove();
+      }
+      document.body.dataset.ptCase = kind;
+      document.body.dataset.workerStage = "requested:" + kind;
+      document.body.dataset.payloadExecuted = "";
+      document.body.dataset.srcdocLength = "";
+      document.getElementById("payloadResult").textContent = "waiting";
+      document.getElementById("srcdocPreview").textContent = "";
+      document.getElementById("result").textContent = "waiting";
+      renderState();
+    };
+  </script>
+  <script src="/~partytown/partytown.js"></script>
+</head>
+<body>
+  <h1>@qwik.dev/partytown script case verification</h1>
+  <p>
+    This page creates an iframe inside a <code>type="text/partytown"</code> script so the
+    WorkerHTMLIFrameElement <code>src</code> setter path is exercised.
+  </p>
+  <p><strong>crossOriginIsolated:</strong> <span id="coi"></span></p>
+
+  <button type="button" onclick="runCase('lowercase')">Run lowercase &lt;script&gt; control</button>
+  <button type="button" onclick="runCase('uppercase')">Run uppercase &lt;SCRIPT&gt; case</button>
+
+  <p>Current status: <strong id="result">idle</strong></p>
+  <p>Payload result: <strong id="payloadResult">idle</strong></p>
+  <pre id="output">{}</pre>
+  <pre id="srcdocPreview"></pre>
+
+  <script type="text/partytown">
+    (function pollAndRun() {
+      const kind = document.body && document.body.dataset ? document.body.dataset.ptCase : "";
+
+      if (kind) {
+        document.body.dataset.ptCase = "";
+        document.body.dataset.workerStage = "observed:" + kind;
+
+        const frame = document.createElement("iframe");
+        frame.id = "pt-target-frame";
+        frame.addEventListener("load", function () {
+          try {
+            const srcdoc = frame.srcdoc || "";
+            document.body.dataset.workerStage = "iframe-loaded";
+            document.body.dataset.srcdocLength = String(srcdoc.length);
+            document.getElementById("srcdocPreview").textContent = srcdoc;
+          } catch (err) {
+            document.body.dataset.workerStage = "iframe-load-error:" + String(err);
+          }
+        });
+
+        document.body.appendChild(frame);
+        document.body.dataset.workerStage = "iframe-created";
+        frame.src = kind === "lowercase" ? "/control-lowercase.html" : "/evil-uppercase.html";
+        document.body.dataset.workerStage = "src-set";
+      }
+
+      setTimeout(pollAndRun, 100);
+    }());
+  </script>
+
+  <script>
+    document.getElementById("coi").textContent = String(window.crossOriginIsolated);
+
+    setInterval(function () {
+      const body = document.body;
+      const stage = body.dataset.workerStage || "";
+      const payloadExecuted = body.dataset.payloadExecuted || "";
+      const result = document.getElementById("result");
+
+      if (payloadExecuted) {
+        result.textContent = "payload executed";
+      } else if (stage) {
+        result.textContent = stage;
+      }
+
+      renderState();
+    }, 250);
+
+    renderState();
+  </script>
+</body>
+</html>

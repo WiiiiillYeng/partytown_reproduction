@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>uppercase script payload</title>
+</head>
+<body>
+  <h2>uppercase payload page</h2>
+  <SCRIPT>
+    parent.document.body.dataset.payloadExecuted = "uppercase";
+    parent.document.getElementById("payloadResult").textContent = "uppercase payload executed";
+  </SCRIPT>
+</body>
+</html>
